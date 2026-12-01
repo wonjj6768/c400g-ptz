@@ -1,6 +1,7 @@
 # src/c400g_ptz/ptz.py
 
 import logging
+import math
 import time
 from typing import Optional, Any
 
@@ -111,8 +112,8 @@ class C400GPTZ:
         if duration is None:
             duration = self.default_step_time
         duration = float(duration)
-        if duration <= 0:
-            raise ValueError("duration must be > 0")
+        if not math.isfinite(duration) or duration <= 0:
+            raise ValueError("duration must be finite and > 0")
 
         pan, tilt = self._direction_to_velocity(direction)
 
@@ -128,9 +129,11 @@ class C400GPTZ:
             tilt,
         )
 
-        _safe_onvif_call(self._ptz.ContinuousMove, params_move, label="ContinuousMove(step)")
-        time.sleep(duration)
-        _safe_onvif_call(self._ptz.Stop, params_stop, label="Stop(step)")
+        try:
+            _safe_onvif_call(self._ptz.ContinuousMove, params_move, label="ContinuousMove(step)")
+            time.sleep(duration)
+        finally:
+            _safe_onvif_call(self._ptz.Stop, params_stop, label="Stop(step)")
 
     def left(self, duration: Optional[float] = None) -> None:
         self.step("left", duration=duration)
